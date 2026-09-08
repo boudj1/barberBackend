@@ -16,21 +16,23 @@ const PORT = process.env.PORT || 3001;
 // Middleware
 app.use(helmet());
 
-// CORS - Allow multiple origins (production domains + preview deployments)
+// CORS - Allow production domains + all Vercel preview/deployment URLs
 const allowedOrigins = [
   'https://barberms.com',
   'https://www.barberms.com',
-  'https://barber-backend-elue7go42-boudj2.vercel.app',
   'http://localhost:3000',
   process.env.CORS_ORIGIN
 ].filter(Boolean);
 
+// Matches any *.vercel.app subdomain (covers every preview/deployment URL automatically)
+const vercelPreviewRegex = /^https:\/\/[a-zA-Z0-9-]+\.vercel\.app$/;
+
 app.use(cors({
   origin: function (origin, callback) {
-    // Allow requests with no origin (mobile apps, curl, Postman)
+    // Allow requests with no origin (mobile apps, curl, Postman, server-to-server)
     if (!origin) return callback(null, true);
 
-    if (allowedOrigins.includes(origin)) {
+    if (allowedOrigins.includes(origin) || vercelPreviewRegex.test(origin)) {
       callback(null, true);
     } else {
       console.log('CORS blocked origin:', origin);
