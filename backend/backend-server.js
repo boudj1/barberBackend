@@ -3,7 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
-import QRCode from 'node-qrcode';
+import QRCode from 'qrcode';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
@@ -56,10 +56,8 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(400).json({ error: 'Email and password required' });
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Check if user exists
     const { data: existing } = await supabase
       .from('users')
       .select('id')
@@ -70,7 +68,6 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(409).json({ error: 'User already exists' });
     }
 
-    // Create user
     const { data, error } = await supabase
       .from('users')
       .insert([{
@@ -110,7 +107,6 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(400).json({ error: 'Email and password required' });
     }
 
-    // Find user
     const { data: user, error } = await supabase
       .from('users')
       .select('*')
@@ -121,7 +117,6 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    // Verify password
     const validPassword = await bcrypt.compare(password, user.password_hash);
     if (!validPassword) {
       return res.status(401).json({ error: 'Invalid credentials' });
@@ -148,7 +143,6 @@ app.post('/api/auth/login', async (req, res) => {
 // ADMIN ENDPOINTS
 // ============================
 
-// Add Barber
 app.post('/api/admin/barbers', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'admin') {
@@ -157,7 +151,6 @@ app.post('/api/admin/barbers', verifyToken, async (req, res) => {
 
     const { email, password, name, phone } = req.body;
 
-    // Create user first
     const hashedPassword = await bcrypt.hash(password, 10);
     const { data: user, error: userError } = await supabase
       .from('users')
@@ -173,7 +166,6 @@ app.post('/api/admin/barbers', verifyToken, async (req, res) => {
 
     if (userError) throw userError;
 
-    // Create barber profile
     const { data: barber, error: barberError } = await supabase
       .from('barbers')
       .insert([{
@@ -195,7 +187,6 @@ app.post('/api/admin/barbers', verifyToken, async (req, res) => {
   }
 });
 
-// Get All Barbers
 app.get('/api/admin/barbers', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'admin') {
@@ -214,7 +205,6 @@ app.get('/api/admin/barbers', verifyToken, async (req, res) => {
   }
 });
 
-// Update Barber Status
 app.patch('/api/admin/barbers/:id', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'admin') {
@@ -239,7 +229,6 @@ app.patch('/api/admin/barbers/:id', verifyToken, async (req, res) => {
   }
 });
 
-// Delete Barber
 app.delete('/api/admin/barbers/:id', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'admin') {
@@ -248,17 +237,14 @@ app.delete('/api/admin/barbers/:id', verifyToken, async (req, res) => {
 
     const { id } = req.params;
 
-    // Get barber to find user_id
     const { data: barber } = await supabase
       .from('barbers')
       .select('user_id')
       .eq('id', id)
       .single();
 
-    // Delete barber
     await supabase.from('barbers').delete().eq('id', id);
 
-    // Delete user
     if (barber) {
       await supabase.from('users').delete().eq('id', barber.user_id);
     }
@@ -269,7 +255,6 @@ app.delete('/api/admin/barbers/:id', verifyToken, async (req, res) => {
   }
 });
 
-// Generate QR Code
 app.post('/api/admin/qr-code', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'admin') {
@@ -297,7 +282,6 @@ app.post('/api/admin/qr-code', verifyToken, async (req, res) => {
 // QUEUE ENDPOINTS
 // ============================
 
-// Enroll Client via QR Code
 app.post('/api/queue/enroll', async (req, res) => {
   try {
     const { name, phone, serviceId } = req.body;
@@ -306,7 +290,6 @@ app.post('/api/queue/enroll', async (req, res) => {
       return res.status(400).json({ error: 'Name and phone required' });
     }
 
-    // Get current queue length
     const { data: queue } = await supabase
       .from('queue_clients')
       .select('position', { count: 'exact' })
@@ -316,7 +299,6 @@ app.post('/api/queue/enroll', async (req, res) => {
 
     const nextPosition = (queue?.[0]?.position || 0) + 1;
 
-    // Add client to queue
     const { data, error } = await supabase
       .from('queue_clients')
       .insert([{
@@ -341,7 +323,6 @@ app.post('/api/queue/enroll', async (req, res) => {
   }
 });
 
-// Get Queue Status
 app.get('/api/queue', async (req, res) => {
   try {
     const { data, error } = await supabase
@@ -355,14 +336,13 @@ app.get('/api/queue', async (req, res) => {
     res.json({
       totalWaiting: data.length,
       queue: data,
-      avgWaitTime: Math.ceil((data.length * 20) / 60) // 20 min per haircut
+      avgWaitTime: Math.ceil((data.length * 20) / 60)
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// Get Client Status
 app.get('/api/queue/:clientId', async (req, res) => {
   try {
     const { clientId } = req.params;
@@ -375,7 +355,6 @@ app.get('/api/queue/:clientId', async (req, res) => {
 
     if (error) throw error;
 
-    // Count people ahead
     const { data: ahead } = await supabase
       .from('queue_clients')
       .select('id', { count: 'exact' })
@@ -392,7 +371,6 @@ app.get('/api/queue/:clientId', async (req, res) => {
   }
 });
 
-// Confirm/Decline Appointment
 app.patch('/api/queue/:clientId/status', async (req, res) => {
   try {
     const { clientId } = req.params;
@@ -425,7 +403,6 @@ app.patch('/api/queue/:clientId/status', async (req, res) => {
 // BARBER ENDPOINTS
 // ============================
 
-// Get Next Client
 app.get('/api/barber/next-client/:barberId', verifyToken, async (req, res) => {
   try {
     const { barberId } = req.params;
@@ -447,7 +424,6 @@ app.get('/api/barber/next-client/:barberId', verifyToken, async (req, res) => {
   }
 });
 
-// Mark Client as Completed
 app.post('/api/barber/complete/:clientId', verifyToken, async (req, res) => {
   try {
     const { clientId } = req.params;
@@ -461,7 +437,6 @@ app.post('/api/barber/complete/:clientId', verifyToken, async (req, res) => {
 
     if (error) throw error;
 
-    // Add to history
     await supabase.from('queue_history').insert([{
       client_id: clientId,
       barber_id: req.user.id,
@@ -479,7 +454,7 @@ app.post('/api/barber/complete/:clientId', verifyToken, async (req, res) => {
 // ============================
 
 app.get('/health', (req, res) => {
-  res.json({ status: 'Backend is running ✅', timestamp: new Date() });
+  res.json({ status: 'Backend is running', timestamp: new Date() });
 });
 
 // ============================
@@ -487,6 +462,6 @@ app.get('/health', (req, res) => {
 // ============================
 
 app.listen(PORT, () => {
-  console.log(`🚀 Barbershop Backend running on port ${PORT}`);
-  console.log(`📍 URL: http://localhost:${PORT}`);
+  console.log(`Barbershop Backend running on port ${PORT}`);
+  console.log(`URL: http://localhost:${PORT}`);
 });
