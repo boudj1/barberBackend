@@ -1,0 +1,38 @@
+{
+  "name": "barbershop-frontend",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Barbershop Queue Management Frontend - React + Vite",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "react-router-dom": "6.14.0",
+    "axios": "1.6.0",
+    "qrcode.react": "1.0.1",
+    "html5-qrcode": "2.3.6",
+    "zustand": "4.4.1",
+    "react-hot-toast": "2.4.1",
+    "lucide-react": "0.263.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.0.3",
+    "vite": "4.4.9",
+    "tailwindcss": "3.3.3",
+    "postcss": "8.4.31",
+    "autoprefixer": "10.4.16"
+  },
+  "keywords": [
+    "barbershop",
+    "queue",
+    "react",
+    "vite",
+    "tailwindcss"
+  ],
+  "author": "",
+  "license": "MIT"
+}
