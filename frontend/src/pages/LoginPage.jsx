@@ -151,6 +151,15 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <p className="text-center text-sm mt-6">
+          <button
+            onClick={() => navigate('/queue/join')}
+            className="text-blue-600 hover:text-blue-700 hover:underline"
+          >
+            Vous êtes client ? Rejoindre la file →
+          </button>
+        </p>
+
         <div className="mt-6 pt-6 border-t border-slate-300">
           <p className="text-center text-sm text-slate-600">
             Demo Accounts:

@@ -4,15 +4,51 @@ import { Html5QrcodeScanner } from 'html5-qrcode';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { Scissors, Upload } from 'lucide-react';
+import { getClientSession, saveClientSession, clearClientSession, isActiveStatus } from '../utils/clientSession';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
 export default function QueueEnrollPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState('choice'); // choice, scanner, manual, enrolled
+  const [step, setStep] = useState('checking'); // checking, choice, scanner, manual, enrolled
   const [manualData, setManualData] = useState({ name: '', phone: '' });
   const [enrolledClient, setEnrolledClient] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  // On arrival, check whether this device already has an active ticket
+  // (re-scanned QR, or the client just reopened the app) before showing
+  // the scan/phone choice screen.
+  React.useEffect(() => {
+    let cancelled = false;
+    const session = getClientSession();
+
+    if (!session?.clientId) {
+      setStep('choice');
+      return undefined;
+    }
+
+    (async () => {
+      try {
+        const response = await axios.get(`${API_URL}/queue/${session.clientId}`);
+        const status = response.data?.client?.status;
+
+        if (isActiveStatus(status)) {
+          if (!cancelled) navigate(`/queue/status/${session.clientId}`, { replace: true });
+          return;
+        }
+
+        clearClientSession();
+        if (!cancelled) setStep('choice');
+      } catch (error) {
+        clearClientSession();
+        if (!cancelled) setStep('choice');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   React.useEffect(() => {
     if (step === 'scanner') {
@@ -58,6 +94,7 @@ export default function QueueEnrollPage() {
       });
 
       setEnrolledClient(response.data);
+      saveClientSession(response.data.client);
       setStep('enrolled');
       toast.success(response.data.message);
     } catch (error) {
@@ -69,9 +106,20 @@ export default function QueueEnrollPage() {
 
   const handleCheckStatus = async () => {
     if (enrolledClient?.client?.id) {
-      navigate(`/client/queue/${enrolledClient.client.id}`);
+      navigate(`/queue/status/${enrolledClient.client.id}`);
     }
   };
+
+  if (step === 'checking') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center">
+        <div className="text-white text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white mx-auto mb-4"></div>
+          <p>Checking for an active ticket...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (step === 'choice') {
     return (

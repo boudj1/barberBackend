@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { Clock, Users, Check, X } from 'lucide-react';
+import { saveClientSession, clearClientSession, isActiveStatus } from '../utils/clientSession';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
@@ -14,6 +15,15 @@ export default function ClientQueuePage() {
   const [estimatedWait, setEstimatedWait] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const previousStatusRef = useRef(undefined);
+
+  useEffect(() => {
+    // Ask once so we can notify the client when the barber calls them
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     fetchClientStatus();
@@ -21,21 +31,66 @@ export default function ClientQueuePage() {
     return () => clearInterval(interval);
   }, [clientId]);
 
+  const notifyCalled = () => {
+    toast.success("C'est ton tour ! 🔔", { duration: 6000 });
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification("C'est ton tour !", {
+          body: 'Le barbier est prêt pour toi, rends-toi au poste.',
+        });
+      } catch (err) {
+        // Notification constructor unsupported in this context — ignore
+      }
+    }
+
+    if (navigator.vibrate) {
+      try {
+        navigator.vibrate([200, 100, 200]);
+      } catch (err) {
+        // best-effort, not blocking
+      }
+    }
+  };
+
   const fetchClientStatus = async () => {
     try {
       const response = await axios.get(`${API_URL}/queue/${clientId}`);
-      setClient(response.data.client);
+      const nextClient = response.data.client;
+
+      setClient(nextClient);
       setPeopleAhead(response.data.peopleAhead);
       setEstimatedWait(response.data.estimatedWait);
       setLoading(false);
+      setNotFound(false);
+
+      const previousStatus = previousStatusRef.current;
+      if (previousStatus !== undefined && previousStatus !== 'called' && nextClient.status === 'called') {
+        notifyCalled();
+      }
+      previousStatusRef.current = nextClient.status;
+
+      if (isActiveStatus(nextClient.status)) {
+        saveClientSession(nextClient);
+      } else {
+        clearClientSession();
+      }
 
       // Check if service is completed
-      if (response.data.client.status === 'completed') {
+      if (nextClient.status === 'completed') {
         toast.success('Your service is complete!');
         setTimeout(() => navigate('/queue/join'), 3000);
       }
     } catch (error) {
       console.error('Error fetching status:', error);
+      // Only treat this as "ticket not found" if we never successfully
+      // loaded it — a transient blip while already tracking shouldn't
+      // wipe the screen.
+      if (!client) {
+        clearClientSession();
+        setLoading(false);
+        setNotFound(true);
+      }
     }
   };
 
@@ -82,16 +137,19 @@ export default function ClientQueuePage() {
     );
   }
 
-  if (!client) {
+  if (notFound || !client) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg p-8 max-w-md text-center">
-          <p className="text-slate-900 mb-4">Client not found</p>
+          <p className="text-slate-900 font-semibold text-lg mb-2">Ticket introuvable ou expiré</p>
+          <p className="text-slate-600 text-sm mb-6">
+            Ce lien n'est plus valide. Rejoins la file pour obtenir un nouveau ticket.
+          </p>
           <button
             onClick={() => navigate('/queue/join')}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded transition-colors"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded transition-colors"
           >
-            Join Queue
+            Rejoindre la file
           </button>
         </div>
       </div>
