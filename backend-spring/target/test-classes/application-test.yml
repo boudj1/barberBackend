@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:barbershop;MODE=PostgreSQL
+    username: sa
+    password: sa
+  jpa:
+    hibernate:
+      # H2 in-memory only - the real profile stays on "validate" against the
+      # actual Supabase schema. This just proves the Spring context wires up.
+      ddl-auto: create-drop
+
+jwt:
+  secret: test-secret-key-not-for-production-use-only

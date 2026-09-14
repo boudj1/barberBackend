@@ -1,0 +1,52 @@
+server:
+  port: ${PORT:3001}
+
+spring:
+  datasource:
+    # Same Supabase Postgres database as the Express backend - direct JDBC connection
+    # instead of the supabase-js REST client. Get this from Supabase -> Project Settings
+    # -> Database -> Connection string (URI), converted to a JDBC url.
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 5
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema already exists in Supabase (see DEPLOYMENT_GUIDE.md) - never let
+      # Hibernate alter it. Use "validate" to catch entity/column mismatches at boot.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+  jackson:
+    # Default camelCase naming - the Express handlers mix two conventions:
+    # hand-built response fields (peopleAhead, estimatedWait, totalWaiting, qrId...)
+    # are camelCase, while entity rows passed straight through from Supabase
+    # (queue_clients/barbers columns) are snake_case. Rather than a global
+    # strategy, QueueClient/BarberResponse annotate only their snake_case
+    # DB columns with @JsonProperty - see those classes.
+    serialization:
+      write-dates-as-timestamps: false
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+jwt:
+  secret: ${JWT_SECRET:secret}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24h, same as the Express backend
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  cors:
+    extra-origin: ${CORS_ORIGIN:}
+
+logging:
+  level:
+    com.barbershop: INFO
